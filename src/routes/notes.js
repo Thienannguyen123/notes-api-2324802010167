@@ -1,10 +1,13 @@
-
 const express = require('express');
 const multer = require('multer');
 const Note = require('../models/note');
 const { bucket } = require('../storage');
+const requireAuth = require('../middleware/auth');
 
 const router = express.Router();
+
+// Tất cả API Notes đều yêu cầu đăng nhập
+router.use(requireAuth);
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -13,11 +16,13 @@ const upload = multer({
   }
 });
 
-// READ: Lấy danh sách ghi chú
+// READ: Lấy danh sách ghi chú của người dùng hiện tại
 router.get('/', async (req, res) => {
-  const filter = req.query.tag
-    ? { tags: String(req.query.tag) }
-    : {};
+  const filter = { owner: req.user.sub };
+
+  if (req.query.tag) {
+    filter.tags = String(req.query.tag);
+  }
 
   const notes = await Note.find(filter)
     .sort({ createdAt: -1 })
@@ -26,9 +31,12 @@ router.get('/', async (req, res) => {
   res.json(notes);
 });
 
-// READ: Lấy một ghi chú theo ID
+// READ: Lấy một ghi chú thuộc người dùng hiện tại
 router.get('/:id', async (req, res) => {
-  const note = await Note.findById(req.params.id);
+  const note = await Note.findOne({
+    _id: req.params.id,
+    owner: req.user.sub
+  });
 
   if (!note) {
     return res.status(404).json({
@@ -46,18 +54,22 @@ router.post('/', async (req, res) => {
   const note = await Note.create({
     title,
     content,
-    tags
+    tags,
+    owner: req.user.sub
   });
 
   res.status(201).json(note);
 });
 
-// UPDATE: Cập nhật ghi chú
+// UPDATE: Chỉ cập nhật ghi chú của chính mình
 router.put('/:id', async (req, res) => {
   const { title, content, tags } = req.body ?? {};
 
-  const note = await Note.findByIdAndUpdate(
-    req.params.id,
+  const note = await Note.findOneAndUpdate(
+    {
+      _id: req.params.id,
+      owner: req.user.sub
+    },
     { title, content, tags },
     {
       new: true,
@@ -74,9 +86,12 @@ router.put('/:id', async (req, res) => {
   res.json(note);
 });
 
-// DELETE: Xóa ghi chú
+// DELETE: Chỉ xóa ghi chú của chính mình
 router.delete('/:id', async (req, res) => {
-  const note = await Note.findByIdAndDelete(req.params.id);
+  const note = await Note.findOneAndDelete({
+    _id: req.params.id,
+    owner: req.user.sub
+  });
 
   if (!note) {
     return res.status(404).json({
@@ -87,7 +102,7 @@ router.delete('/:id', async (req, res) => {
   res.status(204).end();
 });
 
-// UPLOAD: Tải file đính kèm lên Supabase
+// UPLOAD: Chỉ tải file lên ghi chú của chính mình
 router.post('/:id/attachment', upload.single('file'), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({
@@ -95,7 +110,10 @@ router.post('/:id/attachment', upload.single('file'), async (req, res) => {
     });
   }
 
-  const note = await Note.findById(req.params.id);
+  const note = await Note.findOne({
+    _id: req.params.id,
+    owner: req.user.sub
+  });
 
   if (!note) {
     return res.status(404).json({

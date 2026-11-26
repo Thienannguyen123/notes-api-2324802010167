@@ -1,1 +1,18 @@
+# Environment variables and secrets
 .env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Temporary and backup files
+*.bak
+
+# OS files
+.DS_Store
+Thumbs.db
