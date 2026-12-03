@@ -56,14 +56,21 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
   const cred = readCredentials(req.body);
 
-  const user = cred && await User.findOne({
-    email: cred.email
-  });
+  const user = cred ? await User.findOne({
+  email: cred.email
+}) : null;
 
-  const ok = user && await bcrypt.compare(
-    cred.password,
-    user.passwordHash
-  );
+const ok = user ? await bcrypt.compare(
+  cred.password,
+  user.passwordHash
+) : false;
+
+console.log('[AUTH DEBUG]', {
+  database: User.db.name,
+  collection: User.collection.name,
+  userFound: Boolean(user),
+  passwordMatches: Boolean(ok)
+});
 
   if (!ok) {
     return res.status(401).json({
