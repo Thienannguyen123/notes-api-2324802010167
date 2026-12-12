@@ -1,19 +1,30 @@
+
 const mongoose = require('mongoose');
 
-async function connectDB(uri) {
+async function connectDB(uri, retries = 5) {
   if (mongoose.connection.readyState === 1) return;
 
-  const host = new URL(uri).host;
-  console.log(`[DB DEBUG] MongoDB host: ${host}`);
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      await mongoose.connect(uri, {
+        dbName: 'notes',
+        serverSelectionTimeoutMS: 5000
+      });
 
-  await mongoose.connect(uri, {
-    dbName: 'notes',
-    serverSelectionTimeoutMS: 5000
-  });
+      console.log('Đã kết nối MongoDB Atlas');
+      return;
+    } catch (err) {
+      if (attempt === retries) throw err;
 
-  console.log(
-    `Đã kết nối MongoDB Atlas: ${mongoose.connection.name}`
-  );
+      const wait = 500 * 2 ** attempt;
+
+      console.warn(
+        `Kết nối lần ${attempt} thất bại (${err.message}); thử lại sau ${wait} ms`
+      );
+
+      await new Promise(resolve => setTimeout(resolve, wait));
+    }
+  }
 }
 
 module.exports = { connectDB };

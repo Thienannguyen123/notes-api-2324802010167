@@ -6,17 +6,20 @@ const { connectDB } = require('./db');
 
 const PORT = process.env.PORT || 3000;
 
-connectDB(process.env.MONGODB_URI)
-  .then(() => {
-    app.listen(PORT, () => {
-      console.log(`API đang chạy tại cổng ${PORT}`);
-    });
-  })
-  .catch((err) => {
+async function startServer() {
+  try {
+    await connectDB(process.env.MONGODB_URI);
+  } catch (err) {
     console.error(
       'Không kết nối được cơ sở dữ liệu:',
       err.message
     );
+    console.warn('API tiếp tục chạy ở trạng thái degraded.');
+  }
 
-    process.exit(1);
+  app.listen(PORT, () => {
+    console.log(`API đang chạy tại cổng ${PORT}`);
   });
+}
+
+startServer();
